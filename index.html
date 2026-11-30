@@ -915,17 +915,47 @@ document.getElementById('gPie').textContent = 'Mostrando ' + Math.min(rows.lengt
 (rows.length > MAX ? ' (usa los filtros para ver el resto)' : '') + '. 🔁 = cantidad corregida con reconteo (pasa el mouse para ver la anterior)' + (FR ? '. Diferencia = (enteros × Frac + fracciones) contados − stock del sistema (Stk_E × Frac + Stk_F). Se actualiza en vivo.' : '. Diferencia = contado − stock entero (Stk_E) del sistema. Se actualiza en vivo.');
 }
 function exportarGeneral(){
-const data = filtrarGeneral().map(p => { const d = difDe(p), e = estadoDe(p), r = recoDe(p.k), cf = contadoFin(p);
-return {Laboratorio:p.lab, Codigo:p.cod, Descripcion:p.desc, Tipo:p.tipo, Frac:p.frac||1, Stk_E_Sistema:+p.stkE||0, Stk_F_Sistema:+p.stkF||0,
-Contado: cf ? totalFin(p) : '', Contado_F: cf ? totalFFin(p) : '', Diferencia: d === null ? '' : (FR ? fmtDif(p,d) : d),
-Estado: {pen:'PENDIENTE', falta:'FALTA', sobra:'SOBRA', ok:'CUADRA'}[e],
-Lotes: lotesFinal(p).map(f => (f.lote||'s/l')+' '+fmtVenc(f.venc)+' ('+txtCant(f.cant, f.fr)+')'+(f.reco?' [R]':'')).join(' | '),
-Con_Reconteo: r ? 'SI' : '', Conteo_Original: r ? (contado(p) ? txtCant(total(p), totalF(p)) : 'SIN CONTEO') : '',
-Responsable: p.c ? p.c.por||'' : '', Fecha: p.c ? fmtFecha(p.c.fecha) : '', Recontó: r ? r.por||'' : '', Fecha_Reconteo: r ? fmtFecha(r.fecha) : '', Obs_Reconteo: r ? r.obs||'' : '',
-Comentario: p.c ? p.c.coment||'' : '', Cod_Barras: p.c ? p.c.barra||'' : '', Foto_Codigo: p.c && p.c.foto ? 'SI' : ''}; });
-const wb = XLSX.utils.book_new();
-XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.length ? data : [{Laboratorio:'(sin datos)'}]), 'Vista general');
-XLSX.writeFile(wb, 'Vista_general_conteo_vs_stock.xlsx');
+  const data = [];
+  filtrarGeneral().forEach(p => {
+    const d = difDe(p), e = estadoDe(p), r = recoDe(p.k), cf = contadoFin(p);
+    let lotes = cf ? lotesFinal(p) : [];
+    if(!lotes.length) lotes = [null];
+    lotes.forEach((f, i) => {
+      const u = i === 0;
+      const o = {Laboratorio:p.lab, Codigo:p.cod, Descripcion:p.desc, Tipo:p.tipo||'', Frac:p.frac||1};
+      o.Stk_E_Sistema = u ? (+p.stkE||0) : '';
+      if(FR) o.Stk_F_Sistema = u ? (+p.stkF||0) : '';
+      o.Contado_Total = u && cf ? totalFin(p) : '';
+      if(FR) o.Contado_Total_Fr = u && cf ? totalFFin(p) : '';
+      o.Diferencia = u && d !== null ? (FR ? fmtDif(p,d) : d) : '';
+      o.Estado = {pen:'PENDIENTE', falta:'FALTA', sobra:'SOBRA', ok:'CUADRA'}[e];
+      o.Lote = f ? (f.lote||'s/l') : '';
+      o.Vencimiento = f ? fmtVenc(f.venc) : '';
+      o.Cant_Lote = f ? f.cant : '';
+      if(FR) o.Cant_Lote_Fr = f ? f.fr : '';
+      o.Lote_N = f ? (i+1) + ' de ' + lotes.length : '';
+      o.Reconteo_Lote = f && f.reco ? 'SI' : '';
+      o.Antes_Reconteo = f && f.reco ? (f.antes === null || f.antes === undefined ? 'NO CONTADO' : txtCant(f.antes, f.antesF)) : '';
+      o.Conteo_Original = u && r ? (contado(p) ? txtCant(total(p), totalF(p)) : 'SIN CONTEO') : '';
+      o.Responsable = u && p.c ? (p.c.por||'') : '';
+      o.Fecha_Conteo = u && p.c ? fmtFecha(p.c.fecha) : '';
+      o['Recontó'] = u && r ? (r.por||'') : '';
+      o.Fecha_Reconteo = u && r ? fmtFecha(r.fecha) : '';
+      o.Obs_Reconteo = u && r ? (r.obs||'') : '';
+      o.Comentario = u && p.c ? (p.c.coment||'') : '';
+      o.Cod_Barras = u && p.c ? (p.c.barra||'') : '';
+      o.Foto_Codigo = u && p.c && p.c.foto ? 'SI' : '';
+      data.push(o);
+    });
+  });
+  const datos = data.length ? data : [{Laboratorio:'(sin datos)'}];
+  const ws = XLSX.utils.json_to_sheet(datos);
+  const cols = Object.keys(datos[0]);
+  ws['!cols'] = cols.map(c => ({wch: c === 'Descripcion' ? 42 : c === 'Laboratorio' ? 28 : Math.max(10, c.length + 2)}));
+  ws['!autofilter'] = {ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:datos.length, c:cols.length-1}})};
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Vista general');
+  XLSX.writeFile(wb, 'Vista_general_conteo_vs_stock.xlsx');
 }
 function verFoto(k){
 const p = PRODS[k] || {};
