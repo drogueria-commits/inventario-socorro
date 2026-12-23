@@ -1371,7 +1371,7 @@ const ALMACENES = {
   canjes:    { nombre: 'Canjes',       path: 'inventario_canjes', color: '#0288d1', fracciones: true }  // cuenta enteros + fracciones
 };
 let ALM = null;
-function cambiarAlmacen(){ try{ localStorage.removeItem('alm'); sessionStorage.removeItem('alm'); }catch(e){} location.href = location.pathname; }
+function cambiarAlmacen(){ try{ localStorage.removeItem('alm'); sessionStorage.removeItem('alm'); }catch(e){} location.href = location.pathname + '?mod=inventario'; }
 // Título con el nombre del almacén + botón "Cambiar almacén"
 function tituloAlm(){
   const h = document.getElementById('title'); if(!h || !ALM) return;
@@ -1400,15 +1400,28 @@ function iniciarAlmacen(key){
   tituloAlm(); pintarAlmacen();
   const s = document.createElement('script'); s.textContent = document.getElementById('appMain').textContent; document.body.appendChild(s);
 }
+// Menú de inicio: Inventario o Código de barras. Los enlaces/QR con ?alm=... entran directo al almacén, como antes.
 (function(){
-  let key = new URLSearchParams(location.search).get('alm');
-  if(!key){ try{ key = localStorage.getItem('alm'); }catch(e){} }
+  const par = new URLSearchParams(location.search), key = par.get('alm');
   if(key && ALMACENES[key]) return iniciarAlmacen(key);
   const ov = document.createElement('div'); ov.id = 'almSel';
-  let html = '<div class="box"><h2>Control de Existencias</h2><p>Selecciona el almacén</p>';
-  Object.keys(ALMACENES).forEach(function(k, i){ html += '<button class="' + (i % 2 ? 'alt' : '') + '" data-k="' + k + '">' + ALMACENES[k].nombre + '</button>'; });
-  ov.innerHTML = html + '</div>';
-  ov.addEventListener('click', function(e){ const k = e.target.getAttribute && e.target.getAttribute('data-k'); if(k) iniciarAlmacen(k); });
+  const boton = (at, txt, alt) => '<button class="' + (alt ? 'alt' : '') + '" ' + at + '>' + txt + '</button>';
+  function menu(){
+    ov.innerHTML = '<div class="box"><h2>Droguería FS</h2><p>¿Qué vas a hacer?</p>' + boton('data-m="inv"', '📦 Inventario') + boton('data-m="cod"', '▮▯▮ Código de barras', true) + '</div>';
+  }
+  function almacenes(){
+    ov.innerHTML = '<div class="box"><h2>Control de Existencias</h2><p>Selecciona el almacén</p>' +
+      Object.keys(ALMACENES).map((k, i) => boton('data-k="' + k + '"', ALMACENES[k].nombre, i % 2)).join('') +
+      '<button data-m="menu" style="background:none;color:#555;font-size:15px;padding:8px">← Volver</button></div>';
+  }
+  par.get('mod') === 'inventario' ? almacenes() : menu();
+  ov.addEventListener('click', function(e){
+    const k = e.target.getAttribute('data-k'), m = e.target.getAttribute('data-m');
+    if(m === 'inv') almacenes();
+    if(m === 'menu') menu();
+    if(m === 'cod') location.href = 'codigos.html';
+    if(k){ history.replaceState(null, '', location.pathname + '?alm=' + k); iniciarAlmacen(k); }   // al recargar sigue en su almacén
+  });
   document.body.appendChild(ov);
 })();
 </script>

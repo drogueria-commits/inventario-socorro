@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Códigos de barras | Droguería FS</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+:root{--pri:#0f4c5c;--pri2:#16697a;--bg:#f2f5f6;--txt:#1d2b33;--mut:#5d6c76;--ok:#1f7a6f;--warn:#9a5b00;--red:#c0392b;--line:#dfe6e9}
+*{box-sizing:border-box;font-family:"Segoe UI",Roboto,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--txt)}
+.hide{display:none!important}
+header{background:linear-gradient(90deg,var(--pri),var(--pri2));color:#fff;padding:10px 14px;position:sticky;top:0;z-index:10}
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:1150px;margin:0 auto}
+h1{font-size:17px;margin:0}h3{margin:0 0 8px}
+.sub{font-size:12px}.mut{color:var(--mut)}
+.pill{background:rgba(0,0,0,.2);padding:5px 10px;border-radius:20px;font-size:12px}
+.btn{border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:600;font-size:14px;background:#e4eaed;color:var(--txt)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-h{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);padding:7px 10px;font-size:13px}
+.btn-p{background:var(--pri);color:#fff}.btn-ok{background:var(--ok);color:#fff}.btn-r{background:#fde8e8;color:var(--red)}
+.btn-xl{display:block;width:100%;padding:18px;font-size:17px;margin-bottom:10px;text-align:center}
+main{max-width:1150px;margin:0 auto;padding:14px}
+input{width:100%;padding:12px;border:1px solid #b9c5cb;border-radius:8px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.lab{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:var(--txt)}
+.lab b{font-size:17px;display:block}
+.bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 5px}.bar i{display:block;height:100%;background:var(--ok)}
+.tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}.tabs .on{background:var(--pri);color:#fff}
+.prod{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:7px;text-align:left;cursor:pointer;color:var(--txt);font-size:14px}
+.prod b{display:block}.mono{font-family:Consolas,monospace;letter-spacing:.5px}
+.est{white-space:nowrap;font-size:12px;font-weight:700}.e-ok{color:var(--ok)}.e-rev{color:var(--warn)}.e-pen{color:var(--mut)}
+.empty{text-align:center;padding:36px 12px;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:50;padding:10px}
+.modal.on{display:grid}
+.mbox{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:460px;max-height:94vh;overflow:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
+.prodT{background:#eef4f6;border-radius:10px;padding:12px;margin:8px 0 14px}.prodT b{font-size:17px;display:block}
+.grande{font:700 27px Consolas,monospace;text-align:center;letter-spacing:1px;padding:14px 4px;border:2px solid var(--ok);border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
+.msg{border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
+.m-err{background:#fde8e8;color:#9b1c1c}.m-ok{background:#e3f4f0;color:#125a51}.m-inf{background:#fff3dc;color:#754600}
+label.l{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+#lector{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:10px;overflow:hidden}
+#lector video{width:100%;height:100%;object-fit:cover;display:block}
+#lector i{position:absolute;left:4%;right:4%;top:20%;bottom:20%;border:3px solid #5ee0c4;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+#luz{position:absolute;right:8px;bottom:8px}
+.foto{max-width:100%;max-height:45vh;border-radius:8px;display:block;margin:8px auto}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+</style>
+</head>
+<body>
+<header><div class="hrow">
+<button class="btn btn-h" onclick="location.href='./'">☰ Menú</button>
+<button class="btn btn-h hide" id="btnHome" onclick="irInicio()">← Laboratorios</button>
+<div style="flex:1;min-width:150px"><h1 id="titulo">Códigos de barras</h1><div class="sub" id="avance"></div></div>
+<span class="pill"><b id="resp">Sin nombre</b> <a style="text-decoration:underline;cursor:pointer" onclick="pedirNombre()">Cambiar</a></span>
+<span class="pill" id="estado">● Conectando…</span>
+<button class="btn btn-h" onclick="abrirAdmin()">👤 Admin</button>
+</div></header>
+<main>
+<input id="q" placeholder="🔎 Buscar medicamento, código o laboratorio…" autocomplete="off" oninput="pintar()">
+<div class="tabs hide" id="tabs"></div>
+<div id="cont"><div class="empty">Cargando…</div></div>
+</main>
+
+<div class="modal" id="mNombre"><div class="mbox" style="max-width:380px">
+<h3>Registro de códigos de barras</h3><label class="l" for="nNombre">Escribe tu nombre para empezar</label>
+<input id="nNombre" autocomplete="off" onkeydown="if(event.key==='Enter')guardarNombre()">
+<div id="nErr" class="sub" style="color:var(--red);min-height:18px;margin:4px 0"></div>
+<button class="btn btn-p btn-xl" onclick="guardarNombre()">Ingresar</button></div></div>
+
+<div class="modal" id="mReg"><div class="mbox">
+<div class="row between"><h3 style="margin:0">Código de barras</h3><button class="btn" onclick="cerrarReg()">✕</button></div>
+<div class="prodT" id="rProd"></div>
+<div id="rPaso"></div>
+<div id="lectorBox" class="hide"><div id="lector"><video id="vid" playsinline muted></video><i></i><button class="btn hide" id="luz" onclick="luz()">🔦 Luz</button></div></div>
+<div id="rPie"></div>
+</div></div>
+
+<div class="modal" id="mLogin"><div class="mbox" style="max-width:380px">
+<h3>🔐 Acceso administrador</h3>
+<label class="l" for="lEmail">Correo</label><input id="lEmail" type="email" autocomplete="username">
+<label class="l" for="lPass">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()">
+<div id="lMsg" class="sub" style="color:var(--red);min-height:18px;margin:6px 0"></div>
+<div class="row"><button class="btn btn-p" id="lBtn" onclick="entrar()">Ingresar</button><button class="btn" onclick="cerrar('mLogin')">Cancelar</button></div></div></div>
+
+<div class="modal" id="mAdmin"><div class="mbox" style="max-width:640px">
+<div class="row between"><h3 style="margin:0">Administración de códigos</h3><button class="btn" onclick="cerrar('mAdmin')">✕</button></div>
+<div id="aRes" class="msg m-ok"></div>
+<b>1. Actualizar productos</b>
+<p class="sub mut">Excel con las columnas <b>C-Producto, Producto, C-Lab, Codigo de barras</b>. Los códigos ya registrados no se borran.</p>
+<input type="file" id="aFile" accept=".xlsx,.xls,.csv">
+<button class="btn btn-p" style="margin-top:8px" onclick="importar()">Cargar archivo</button>
+<div id="aMsg"></div>
+<hr><b>2. Descargar resultado</b>
+<p class="sub mut">Sale con el mismo formato del archivo. Los que faltan revisar van en una hoja aparte.</p>
+<button class="btn btn-p" onclick="exportar()">⬇ Excel de códigos</button>
+<hr><b>3. Digitados por revisar</b>
+<p class="sub mut">Compara la foto con el número antes de aprobar.</p>
+<div id="aRev"></div>
+<hr><button class="btn" onclick="salir()">Cerrar sesión</button></div></div>
+
+<script>
+const firebaseConfig = {
+apiKey: "AIzaSyBSLQU-PcBA0R53s3d8AQNPU095TxDJj30",
+authDomain: "inventario-drogueria-fs.firebaseapp.com",
+databaseURL: "https://inventario-drogueria-fs-default-rtdb.firebaseio.com",
+projectId: "inventario-drogueria-fs",
+storageBucket: "inventario-drogueria-fs.firebasestorage.app",
+messagingSenderId: "620233359358",
+appId: "1:620233359358:web:a2a74380636bd83fb80aaf"
+};
+const RAIZ = 'codigos_barras';                       // carpeta propia: no toca "inventario" ni "inventario_canjes"
+const ADMIN_EMAILS = ['drogueria@fssocorro.com'];
+const LECTURAS = 3;                                  // lecturas iguales seguidas para aceptar un escaneo
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+const fmt = t => t ? new Date(t).toLocaleString('es-PE') : '';
+const cerrar = id => $(id).classList.remove('on');
+let PROD = {}, REG = {}, DUENO = {}, okP = false, okR = false, enLinea = false;
+let resp = '', lab = null, tab = 'pen', ref = null;
+
+// ---------- Validación ----------
+// Dígito de control de EAN-8, UPC-A, EAN-13 y GTIN-14
+function digitoOk(c){
+  if(!/^(\d{8}|\d{12,14})$/.test(c)) return false;
+  const d = c.split('').map(Number), chk = d.pop();
+  return (10 - d.reverse().reduce((a,x,i) => a + x*(i%2 ? 1 : 3), 0) % 10) % 10 === chk;
+}
+// Un UPC-A puede leerse con 12 dígitos o con un 0 delante (13): se guarda siempre con 12
+const canon = c => (c.length === 13 && c[0] === '0') ? c.slice(1) : c;
+// '' = correcto; si no, el motivo
+function errorCodigo(c, k){
+  if(!/^\d+$/.test(c)) return 'El código solo debe tener números.';
+  if(c.length < 6 || c.length > 14) return 'El código debe tener entre 6 y 14 números.';
+  if(/^0+$/.test(c)) return 'El código no puede ser solo ceros.';
+  if([8,12,13,14].includes(c.length) && !digitoOk(c)) return 'Hay un número equivocado: el dígito de control no coincide.';
+  const o = DUENO[canon(c)];
+  if(o && o !== k) return 'Ese código ya está registrado en: ' + (PROD[o] ? PROD[o].cod + ' – ' + PROD[o].desc : o) + '.';
+  return '';
+}
+
+// ---------- Conexión ----------
+function iniciar(){
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  ref = db.ref(RAIZ);
+  db.ref('.info/connected').on('value', s => { enLinea = !!s.val(); $('estado').textContent = enLinea ? '● En línea' : '● Sin conexión'; });
+  const err = e => { $('cont').innerHTML = '<div class="msg m-err">Firebase no permite leer este módulo. Falta agregar las reglas de "' + RAIZ + '".</div>'; console.error(e); };
+  ref.child('productos').on('value', s => { PROD = s.val() || {}; okP = true; pintar(); }, err);
+  ref.child('registros').on('value', s => { REG = s.val() || {}; DUENO = {}; Object.keys(REG).forEach(k => DUENO[REG[k].barra] = k); okR = true; pintar(); }, err);
+}
+
+// ---------- Nombre ----------
+function pedirNombre(){ $('nNombre').value = resp; $('nErr').textContent = ''; $('mNombre').classList.add('on'); setTimeout(() => $('nNombre').focus(), 50); }
+function guardarNombre(){
+  const r = $('nNombre').value.trim().toUpperCase().slice(0,60);
+  if(r.length < 2){ $('nErr').textContent = 'Escribe tu nombre.'; return; }
+  resp = r; $('resp').textContent = r; cerrar('mNombre');
+}
+
+// ---------- Listas ----------
+const lista = () => Object.keys(PROD).map(k => ({k, ...PROD[k], r: REG[k] || null}));
+const porDesc = (a,b) => a.desc.localeCompare(b.desc);
+function filaProd(p){
+  const e = !p.r ? '<span class="est e-pen">Pendiente ›</span>' : p.r.estado === 'ok' ? '<span class="est e-ok">✓ Registrado</span>' : '<span class="est e-rev">◷ Por revisar</span>';
+  return '<button class="prod" onclick="abrirReg(\'' + p.k + '\')"><span><b>' + esc(p.desc) + '</b><span class="sub mut">' + esc(p.cod) + ' · ' + esc(p.lab) +
+    (p.r ? ' · <span class="mono">' + esc(p.r.barra) + '</span>' : '') + '</span></span>' + e + '</button>';
+}
+function filas(L){
+  const MAX = 150;
+  return L.length ? L.slice(0,MAX).map(filaProd).join('') + (L.length > MAX ? '<div class="empty">Se muestran ' + MAX + ' de ' + L.length + '. Escribe más letras para encontrarlo.</div>' : '')
+    : '<div class="empty">No hay productos en esta vista.</div>';
+}
+function pintar(){
+  if(!okP || !okR) return;
+  const T = lista(), hechos = T.filter(p => p.r).length;
+  $('avance').textContent = T.length ? hechos + ' de ' + T.length + ' con código (' + (Math.floor(hechos/T.length*1000)/10) + '%)' : '';
+  $('btnHome').classList.toggle('hide', !lab);
+  $('titulo').textContent = lab ? 'Laboratorio ' + lab : 'Códigos de barras';
+  const pal = norm($('q').value).split(/\s+/).filter(Boolean);
+  const hay = p => { const t = norm(p.desc + ' ' + p.cod + ' ' + p.lab + ' ' + (p.r ? p.r.barra : '')); return pal.every(x => t.includes(x)); };
+  $('tabs').classList.toggle('hide', !lab);
+  if(!T.length) $('cont').innerHTML = '<div class="empty">Todavía no hay productos.<br>El administrador debe cargar el archivo.</div>';
+  else if(lab){
+    const L = T.filter(p => p.lab === lab && hay(p)).sort(porDesc), pen = L.filter(p => !p.r), reg = L.filter(p => p.r);
+    $('tabs').innerHTML = [['pen','Pendientes',pen],['reg','Registrados',reg]].map(x => '<button class="btn ' + (tab === x[0] ? 'on' : '') + '" onclick="tab=\'' + x[0] + '\';pintar()">' + x[1] + ' (' + x[2].length + ')</button>').join('');
+    $('cont').innerHTML = filas(tab === 'pen' ? pen : reg);
+  }
+  else if(pal.length) $('cont').innerHTML = '<div style="margin-top:12px">' + filas(T.filter(hay).sort((a,b) => (!!a.r - !!b.r) || porDesc(a,b))) + '</div>';
+  else {
+    const m = {}; T.forEach(p => { const o = m[p.lab] = m[p.lab] || {t:0,h:0}; o.t++; if(p.r) o.h++; });
+    LABS = Object.keys(m).sort();
+    $('cont').innerHTML = '<div class="grid">' + LABS.map((l,i) => '<button class="lab" onclick="abrirLab(' + i + ')"><b>' + esc(l) + '</b><div class="bar"><i style="width:' + m[l].h/m[l].t*100 + '%"></i></div><span class="sub mut">' + m[l].h + ' de ' + m[l].t + '</span></button>').join('') + '</div>';
+  }
+  if($('mAdmin').classList.contains('on')) pintarAdmin();
+}
+let LABS = [];
+function abrirLab(i){ lab = LABS[i]; tab = 'pen'; $('q').value = ''; pintar(); scrollTo(0,0); }
+function irInicio(){ lab = null; $('q').value = ''; pintar(); }
+
+// ---------- Registrar un código ----------
+let act = null, foto = null, fotoCod = [], sesion = 0, guardando = false;
+function abrirReg(k){
+  if(!resp){ pedirNombre(); return; }
+  act = k; foto = null; fotoCod = []; guardando = false;
+  const p = PROD[k];
+  $('rProd').innerHTML = '<b>' + esc(p.desc) + '</b><span class="sub mut">Código ' + esc(p.cod) + ' · Laboratorio ' + esc(p.lab) + '</span>';
+  $('mReg').classList.add('on');
+  REG[k] ? pasoVer() : pasoElegir();
+}
+function cerrarReg(){ if(guardando) return; pararLector(); act = null; cerrar('mReg'); }
+function paso(html, pie){ $('rPaso').innerHTML = html; $('rPie').innerHTML = pie || ''; }
+function pasoElegir(){
+  pararLector();
+  paso('<button class="btn btn-p btn-xl" onclick="pasoEscanear()">📷 Escanear código</button>' +
+       '<button class="btn btn-xl" onclick="pasoDigitar()">⌨️ Digitar (pide foto)</button>');
+}
+function pasoVer(){
+  const r = REG[act];
+  paso('<div class="grande">' + esc(r.barra) + '</div><p class="sub mut" style="text-align:center">' + ({escaneado:'Escaneado',digitado:'Digitado con foto',archivo:'Vino en el archivo'}[r.modo] || '') + ' por ' + esc(r.por) + ' · ' + fmt(r.fecha) + '</p>' +
+    (r.estado === 'ok' ? '' : '<div class="msg m-inf">Falta que el administrador lo revise.</div>') + '<div id="vFoto"></div>',
+    esAdmin() ? '<button class="btn btn-r" onclick="quitar(\'' + act + '\')">Quitar código (vuelve a pendiente)</button>' : '<p class="sub mut">Si está mal, avisa al administrador para que lo corrija.</p>');
+  if(r.modo === 'digitado') verFoto(act, 'vFoto');
+}
+
+// --- Lector (mismo motor en todos los celulares) ---
+if(window.ZXingWASM) ZXingWASM.prepareZXingModule({overrides:{locateFile:(f,pre) => f.endsWith('.wasm') ? 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/reader/' + f : pre + f}, fireImmediately:true});
+// Devuelve los códigos distintos y con dígito de control correcto que se ven en la imagen
+async function leerImagen(img){
+  const R = await ZXingWASM.readBarcodes(img, {formats:['EAN13','EAN8','UPCA'], tryHarder:true, maxNumberOfSymbols:5});
+  return [...new Set(R.filter(x => x.isValid).map(x => canon(x.text)).filter(digitoOk))];
+}
+let camara = null;
+async function pasoEscanear(){
+  pararLector();
+  const s = sesion, aqui = () => s === sesion;
+  const pie = '<div class="row" style="margin-top:10px"><button class="btn" onclick="pasoElegir()">Volver</button><button class="btn" onclick="pasoDigitar()">¿No lee? Digitar con foto</button></div>';
+  const fallo = t => { if(!aqui()) return; pararLector(); paso('<div class="msg m-err">' + t + '</div>', '<div class="row"><button class="btn btn-p" onclick="pasoEscanear()">Reintentar</button><button class="btn" onclick="pasoDigitar()">Digitar con foto</button></div>'); };
+  if(!window.ZXingWASM) return fallo('No cargó el lector. Revisa tu internet y recarga la página.');
+  paso('<div class="msg m-inf" id="escMsg">Pon el código dentro del recuadro y mantén quieto el celular.</div>', pie);
+  let st; try{ st = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}}); }
+  catch(e){ return fallo('No se pudo abrir la cámara. Dale permiso a la cámara en el navegador e intenta otra vez.'); }
+  if(!aqui()){ st.getTracks().forEach(t => t.stop()); return; }        // cerró mientras la cámara abría: se apaga
+  camara = st; const v = $('vid'), pista = st.getVideoTracks()[0], cap = pista.getCapabilities ? pista.getCapabilities() : {};
+  if((cap.focusMode || []).includes('continuous')) pista.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(() => {});
+  $('luz').classList.toggle('hide', !cap.torch); encendida = false;
+  v.srcObject = st; $('lectorBox').classList.remove('hide'); await v.play().catch(() => {});
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
+  let ult = '', veces = 0, errores = 0;
+  while(aqui()){
+    const W = v.videoWidth, H = v.videoHeight;
+    if(W && H){
+      const e = Math.max(v.clientWidth/W, v.clientHeight/H), aw = v.clientWidth/e*.92, ah = v.clientHeight/e*.6;   // solo lo que está dentro del recuadro
+      cv.width = Math.round(aw); cv.height = Math.round(ah); cx.drawImage(v, (W-aw)/2, (H-ah)/2, aw, ah, 0, 0, cv.width, cv.height);
+      let C = []; try{ C = await leerImagen(cx.getImageData(0,0,cv.width,cv.height)); errores = 0; }catch(x){ if(++errores > 8) return fallo('No cargó el lector. Revisa tu internet y recarga la página.'); }
+      if(!aqui()) return;
+      const m = $('escMsg');
+      if(C.length > 1){ ult = ''; veces = 0; if(m) m.textContent = 'Se ven varios códigos. Deja solo uno dentro del recuadro.'; }
+      else if(C.length){
+        if(C[0] === ult) veces++; else { ult = C[0]; veces = 1; }
+        if(m) m.textContent = 'Leyendo… ' + veces + ' de ' + LECTURAS;
+        if(veces >= LECTURAS){ if(navigator.vibrate) navigator.vibrate(100); pararLector(); return pasoConfirmar(ult); }
+      }
+    }
+    await new Promise(r => setTimeout(r, 90));
+  }
+}
+let encendida = false;
+function luz(){ if(camara){ encendida = !encendida; camara.getVideoTracks()[0].applyConstraints({advanced:[{torch:encendida}]}).catch(() => {}); } }
+function pararLector(){
+  sesion++; $('lectorBox').classList.add('hide');
+  if(camara){ camara.getTracks().forEach(t => t.stop()); camara = null; $('vid').srcObject = null; }
+}
+function pasoConfirmar(c){
+  const e = errorCodigo(c, act);
+  paso('<div class="grande">' + esc(c) + '</div>' + (e ? '<div class="msg m-err">' + esc(e) + '</div>' : '<p style="text-align:center">¿La caja que escaneaste es de <b>este</b> producto?</p>') + '<div id="gMsg"></div>',
+    (e ? '' : '<button class="btn btn-ok btn-xl" id="gBtn" onclick="guardar(\'' + c + '\',\'escaneado\',\'ok\')">✓ Sí, guardar</button>') +
+    '<div class="row"><button class="btn" onclick="pasoEscanear()">Escanear otra vez</button><button class="btn" onclick="cerrarReg()">Cancelar</button></div>');
+}
+
+// --- Digitado: dos veces + foto obligatoria ---
+function pasoDigitar(){
+  pararLector(); foto = null; fotoCod = [];
+  paso('<label class="l" for="d1">Número del código de barras</label><input id="d1" inputmode="numeric" autocomplete="off" maxlength="14" oninput="revisar()">' +
+    '<label class="l" for="d2">Escríbelo otra vez</label><input id="d2" inputmode="numeric" autocomplete="off" maxlength="14" oninput="revisar()" onpaste="return false" ondrop="return false">' +
+    '<label class="l">Foto del código (obligatoria)</label><label class="btn btn-p" style="display:block;text-align:center">📷 Tomar foto<input type="file" id="dFoto" accept="image/*" capture="environment" class="hide" onchange="tomarFoto(this)"></label>' +
+    '<div id="dPrev"></div><div id="dMsg"></div><div id="gMsg"></div>',
+    '<button class="btn btn-ok btn-xl" id="gBtn" style="margin-top:12px" disabled onclick="guardarDigitado()">Guardar</button><button class="btn" onclick="pasoElegir()">Volver</button>');
+  $('d1').focus();
+}
+// Devuelve {listo, clase, texto, estado}
+function evaluar(){
+  const a = $('d1').value, b = $('d2').value;
+  if(!a) return {};
+  const e = errorCodigo(a, act);
+  if(e && (b || a.length >= 13)) return {clase:'m-err', texto:e};
+  if(!b) return {};
+  if(a !== b) return b.length >= a.length ? {clase:'m-err', texto:'Los dos números no son iguales.'} : {};
+  if(foto === 'leyendo') return {clase:'m-inf', texto:'Revisando la foto…'};
+  if(!foto) return {clase:'m-inf', texto:'Falta la foto del código.'};
+  if(fotoCod.length){
+    if(!fotoCod.includes(canon(a))) return {clase:'m-err', texto:'La foto muestra ' + fotoCod[0] + ', distinto al que digitaste. Corrige el número o toma otra foto.'};
+    return {listo:true, estado:'ok', clase:'m-ok', texto:'✓ El número coincide con la foto.'};
+  }
+  return {listo:true, estado:'revisar', clase:'m-inf', texto:'Comprueba que los números se vean claros en la foto. El administrador lo revisará.'};
+}
+function revisar(){
+  ['d1','d2'].forEach(i => { const v = $(i).value.replace(/\D/g,''); if(v !== $(i).value) $(i).value = v; });
+  const r = evaluar();
+  $('dMsg').innerHTML = r.texto ? '<div class="msg ' + r.clase + '">' + esc(r.texto) + '</div>' : '';
+  $('gBtn').disabled = !r.listo;
+}
+function guardarDigitado(){ const r = evaluar(); if(r.listo) guardar(canon($('d1').value), 'digitado', r.estado); }
+function achicar(f, max){
+  return new Promise((ok, mal) => { const im = new Image(), u = URL.createObjectURL(f);
+    im.onload = () => { const e = Math.min(1, max/Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width*e); c.height = Math.round(im.height*e); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); ok(c); };
+    im.onerror = () => { URL.revokeObjectURL(u); mal(new Error('imagen')); }; im.src = u; });
+}
+async function tomarFoto(inp){
+  const f = inp.files[0]; inp.value = ''; if(!f) return;
+  const k = act, s = ++sesion; foto = 'leyendo'; fotoCod = []; $('dPrev').innerHTML = ''; revisar();
+  let img = null, cods = [];
+  try{ img = (await achicar(f, 1000)).toDataURL('image/jpeg', .65); }catch(e){}
+  if(img){
+    try{ cods = await leerImagen(f); }catch(e){}
+  }
+  if(k !== act || s !== sesion || !$('dPrev')) return;      // cerró o cambió de producto mientras se leía
+  foto = img; fotoCod = cods;
+  $('dPrev').innerHTML = img ? '<img class="foto" alt="Foto del código" src="' + img + '">' : '<div class="msg m-err">No se pudo abrir la foto. Toma otra.</div>';
+  revisar();
+}
+
+// --- Guardar (todo junto o nada) ---
+async function guardar(c, modo, estado){
+  if(guardando || !act) return;
+  const k = act, falla = t => { guardando = false; const g = $('gMsg'); if(g) g.innerHTML = '<div class="msg m-err">' + esc(t) + '</div>'; if($('gBtn')) $('gBtn').disabled = false; };
+  if(!enLinea) return falla('Sin conexión. No se guardó; intenta cuando diga "En línea".');
+  if(REG[k]) return falla('Otra persona acaba de registrar este producto. No se guardó.');
+  const e = errorCodigo(c, k); if(e) return falla(e);
+  if(modo === 'digitado' && (!foto || foto === 'leyendo')) return falla('Falta la foto del código.');
+  guardando = true; $('gBtn').disabled = true;
+  const t = firebase.database.ServerValue.TIMESTAMP, u = {};
+  u['registros/' + k] = {barra:c, modo, estado, por:resp, fecha:t};
+  u['indice/b' + c] = k;
+  if(modo === 'digitado') u['fotos/' + k] = {img:foto, por:resp, fecha:t};
+  try{ await ref.update(u); }
+  catch(x){
+    if(REG[k] && REG[k].barra !== c) return falla('Otra persona acaba de registrar este producto. No se guardó.');
+    return falla(errorCodigo(c, k) || 'Firebase no aceptó el registro. No se guardó. Avisa al administrador (' + (x.code || x.message) + ').');
+  }
+  guardando = false;
+  paso('<div class="msg m-ok" style="font-size:17px;text-align:center">✓ Guardado</div><div class="grande">' + esc(c) + '</div>', '<button class="btn btn-p btn-xl" onclick="cerrarReg()">Continuar</button>');
+}
+function verFoto(k, id){
+  $(id).innerHTML = '<p class="sub mut">Cargando foto…</p>';
+  ref.child('fotos/' + k + '/img').once('value').then(s => { const v = s.val(); if($(id)) $(id).innerHTML = /^data:image\/jpeg;base64,/.test(v || '') ? '<img class="foto" alt="Foto del código" src="' + esc(v) + '">' : '<p class="sub mut">Sin foto.</p>'; })
+    .catch(() => { if($(id)) $(id).innerHTML = '<p class="sub mut">No se pudo cargar la foto.</p>'; });
+}
+
+// ---------- Administrador ----------
+function esAdmin(){ const u = firebase.auth().currentUser; return !!u && ADMIN_EMAILS.includes((u.email || '').toLowerCase()); }
+function abrirAdmin(){
+  if(!esAdmin()){ $('lMsg').textContent = ''; $('lPass').value = ''; $('mLogin').classList.add('on'); return; }
+  $('aMsg').innerHTML = ''; $('mAdmin').classList.add('on'); pintarAdmin();
+}
+function entrar(){
+  const a = firebase.auth(); $('lBtn').disabled = true; $('lMsg').textContent = 'Verificando…';
+  a.setPersistence(firebase.auth.Auth.Persistence.SESSION).then(() => a.signInWithEmailAndPassword($('lEmail').value.trim(), $('lPass').value)).then(() => {
+    if(!esAdmin()){ a.signOut(); $('lMsg').textContent = 'Esta cuenta no es administradora.'; return; }
+    $('lPass').value = ''; cerrar('mLogin'); abrirAdmin();
+  }).catch(e => { $('lMsg').textContent = e.code === 'auth/too-many-requests' ? 'Demasiados intentos. Espera unos minutos.' : e.code === 'auth/network-request-failed' ? 'Sin conexión.' : 'Correo o contraseña incorrectos.'; })
+  .finally(() => { $('lBtn').disabled = false; });
+}
+function salir(){ firebase.auth().signOut().then(() => cerrar('mAdmin')); }
+let revHtml = '';
+function pintarAdmin(){
+  const T = lista(), rev = T.filter(p => p.r && p.r.estado !== 'ok').sort(porDesc);
+  $('aRes').textContent = T.length + ' productos · ' + T.filter(p => p.r && p.r.estado === 'ok').length + ' con código correcto · ' + rev.length + ' por revisar · ' + T.filter(p => !p.r).length + ' pendientes';
+  const h = rev.length ? rev.slice(0,30).map(p => '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px"><b>' + esc(p.desc) + '</b><div class="sub mut">' + esc(p.cod) + ' · ' + esc(p.lab) + ' · ' + esc(p.r.por) + '</div><div class="grande" style="font-size:21px;padding:8px">' + esc(p.r.barra) + '</div><div id="f_' + p.k + '"><button class="btn" onclick="verFoto(\'' + p.k + '\',\'f_' + p.k + '\')">📷 Ver foto</button></div><div class="row" style="margin-top:8px"><button class="btn btn-ok" onclick="aprobar(\'' + p.k + '\')">✓ Aprobar</button><button class="btn btn-r" onclick="quitar(\'' + p.k + '\')">✕ Rechazar</button></div></div>').join('') + (rev.length > 30 ? '<p class="sub mut">Se muestran 30 de ' + rev.length + '.</p>' : '') : '<p class="sub mut">No hay nada por revisar.</p>';
+  if(h !== revHtml || !$('aRev').innerHTML){ revHtml = h; $('aRev').innerHTML = h; }
+}
+const mal = e => alert('No se pudo guardar: ' + e.message);
+function aprobar(k){ ref.child('registros/' + k).update({estado:'ok', revisado:firebase.auth().currentUser.email, fechaRev:firebase.database.ServerValue.TIMESTAMP}).catch(mal); }
+function quitar(k){
+  const r = REG[k]; if(!r || !esAdmin()) return;
+  if(!confirm('¿Quitar el código ' + r.barra + ' de ' + PROD[k].desc + '?\nEl producto vuelve a Pendientes y su foto se borra.')) return;
+  const u = {}; u['registros/' + k] = null; u['indice/b' + r.barra] = null; u['fotos/' + k] = null;
+  ref.update(u).then(() => { if(act) cerrarReg(); }).catch(mal);
+}
+const clave = cod => 'p' + cod.replace(/[^A-Za-z0-9_-]/g, '_');
+async function importar(){
+  const f = $('aFile').files[0], di = (t,c) => { $('aMsg').innerHTML = '<div class="msg ' + c + '">' + t + '</div>'; };
+  if(!f) return di('Elige el archivo primero.', 'm-err');
+  if(typeof XLSX === 'undefined') return di('No cargó el lector de Excel. Revisa tu internet.', 'm-err');
+  if(!esAdmin()) return abrirAdmin();
+  if(!enLinea || !okP || !okR) return di('Espera a que la página diga "En línea".', 'm-err');
+  let F; try{ const wb = XLSX.read(await f.arrayBuffer(), {type:'array'}); F = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:true}); }catch(e){ return di('No se pudo leer el archivo.', 'm-err'); }
+  const nuevo = {}, regs = {}, dueno = {...DUENO}, obs = [];
+  let col = null;
+  F.forEach((o,i) => {
+    const m = {}; Object.keys(o).forEach(h => m[norm(h).replace(/[^A-Z]/g,'')] = o[h]);
+    col = col || m;
+    const cod = String(m.CPRODUCTO ?? '').trim(), desc = String(m.PRODUCTO ?? '').trim(), lb = String(m.CLAB ?? '').trim().toUpperCase(), bar = String(m.CODIGODEBARRAS ?? '').replace(/\s/g,'');
+    if(!cod && !desc) return;
+    const no = t => obs.push({Fila:i+2, 'C-Producto':cod, Producto:desc, 'C-Lab':lb, 'Codigo de barras':bar, Motivo:t});
+    if(!cod || !desc || !lb) return no('Falta código, nombre o laboratorio: no se cargó');
+    const k = clave(cod);
+    if(nuevo[k]) return no('Producto repetido en el archivo: se usó la primera fila');
+    nuevo[k] = {cod, desc, lab:lb};
+    if(!bar) return;
+    const c = canon(bar);
+    if(REG[k]){ if(REG[k].barra !== c) no('Ya tiene registrado ' + REG[k].barra + ': se conservó'); return; }
+    if(!digitoOk(c)) return no('Código de barras no válido: queda pendiente');
+    if(dueno[c]) return no('Código de barras ya usado por otro producto (' + ((PROD[dueno[c]] || nuevo[dueno[c]] || {}).cod || '') + '): queda pendiente');
+    dueno[c] = k; regs[k] = c;
+  });
+  const n = Object.keys(nuevo).length;
+  if(!n) return di('No encontré productos. Revisa que las columnas sean C-Producto, Producto, C-Lab y Codigo de barras.', 'm-err');
+  let salen = 0, quedan = 0, agr = Object.keys(nuevo).filter(k => !PROD[k]).length;
+  Object.keys(PROD).forEach(k => { if(nuevo[k]) return; if(REG[k]){ nuevo[k] = PROD[k]; quedan++; } else salen++; });
+  if(!confirm('Archivo: ' + n + ' productos.\n\n• Nuevos: ' + agr + '\n• Salen de la lista (sin código registrado): ' + salen + '\n• No están en el archivo pero se conservan porque ya tienen código: ' + quedan +
+    '\n• Códigos de barras que trae el archivo: ' + Object.keys(regs).length + '\n• Filas con observación: ' + obs.length + '\n\n¿Actualizar?')) return;
+  const t = firebase.database.ServerValue.TIMESTAMP, u = {productos:nuevo};
+  Object.keys(regs).forEach(k => { u['registros/' + k] = {barra:regs[k], modo:'archivo', estado:'ok', por:'ARCHIVO', fecha:t}; u['indice/b' + regs[k]] = k; });
+  di('Subiendo…', 'm-inf');
+  try{ await ref.update(u); }catch(e){ return di('No se actualizó: ' + esc(e.message) + '. Revisa las reglas de Firebase.', 'm-err'); }
+  $('aFile').value = '';
+  di('✓ ' + n + ' productos actualizados.' + (obs.length ? ' Hubo ' + obs.length + ' filas con observación; se descargó el detalle.' : ''), 'm-ok');
+  if(obs.length){ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(obs), 'Observaciones'); XLSX.writeFile(wb, 'Observaciones_carga.xlsx'); }
+}
+function exportar(){
+  if(!esAdmin()) return abrirAdmin();
+  if(typeof XLSX === 'undefined'){ alert('No cargó el generador de Excel. Revisa tu internet.'); return; }
+  const T = lista().sort((a,b) => a.lab.localeCompare(b.lab) || porDesc(a,b)), wb = XLSX.utils.book_new();
+  const hoja = (nom, cab, fs, an) => { const w = XLSX.utils.aoa_to_sheet([cab].concat(fs)); w['!cols'] = an.map(x => ({wch:x})); XLSX.utils.book_append_sheet(wb, w, nom); };
+  hoja('Codigos', ['C-Producto','Producto','C-Lab','Codigo de barras'], T.map(p => [p.cod, p.desc, p.lab, p.r && p.r.estado === 'ok' ? p.r.barra : '']), [12,42,9,18]);
+  hoja('Por revisar', ['C-Producto','Producto','C-Lab','Codigo digitado','Registró','Fecha'], T.filter(p => p.r && p.r.estado !== 'ok').map(p => [p.cod,p.desc,p.lab,p.r.barra,p.r.por,fmt(p.r.fecha)]), [12,42,9,18,20,20]);
+  hoja('Detalle', ['C-Producto','Producto','C-Lab','Codigo de barras','Forma','Registró','Fecha','Aprobó'], T.filter(p => p.r).map(p => [p.cod,p.desc,p.lab,p.r.barra,p.r.modo,p.r.por,fmt(p.r.fecha),p.r.revisado||'']), [12,42,9,18,12,20,20,26]);
+  const d = new Date(), z = x => String(x).padStart(2,'0');
+  XLSX.writeFile(wb, 'COD_BARRAS_DROGUERIA_' + d.getFullYear() + '-' + z(d.getMonth()+1) + '-' + z(d.getDate()) + '.xlsx');
+}
+iniciar(); pedirNombre();
+</script>
+</body>
+</html>
