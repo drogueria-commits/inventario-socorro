@@ -284,11 +284,10 @@ function pasoConfirmar(c){
     '<div class="row"><button class="btn" onclick="pasoEscanear()">Escanear otra vez</button><button class="btn" onclick="cerrarReg()">Cancelar</button></div>');
 }
 
-// --- Digitado: dos veces + foto obligatoria ---
+// --- Digitado: número + foto obligatoria ---
 function pasoDigitar(){
   pararLector(); foto = null; fotoCod = [];
   paso('<label class="l" for="d1">Número del código de barras</label><input id="d1" inputmode="numeric" autocomplete="off" maxlength="14" oninput="revisar()">' +
-    '<label class="l" for="d2">Escríbelo otra vez</label><input id="d2" inputmode="numeric" autocomplete="off" maxlength="14" oninput="revisar()" onpaste="return false" ondrop="return false">' +
     '<label class="l">Foto del código (obligatoria)</label><label class="btn btn-p" style="display:block;text-align:center">📷 Tomar foto<input type="file" id="dFoto" accept="image/*" capture="environment" class="hide" onchange="tomarFoto(this)"></label>' +
     '<div id="dPrev"></div><div id="dMsg"></div><div id="gMsg"></div>',
     '<button class="btn btn-ok btn-xl" id="gBtn" style="margin-top:12px" disabled onclick="guardarDigitado()">Guardar</button><button class="btn" onclick="pasoElegir()">Volver</button>');
@@ -296,12 +295,10 @@ function pasoDigitar(){
 }
 // Devuelve {listo, clase, texto, estado}
 function evaluar(){
-  const a = $('d1').value, b = $('d2').value;
+  const a = $('d1').value;
   if(!a) return {};
   const e = errorCodigo(a, act);
-  if(e && (b || a.length >= 13)) return {clase:'m-err', texto:e};
-  if(!b) return {};
-  if(a !== b) return b.length >= a.length ? {clase:'m-err', texto:'Los dos números no son iguales.'} : {};
+  if(e) return foto || a.length >= 13 ? {clase:'m-err', texto:e} : {};
   if(foto === 'leyendo') return {clase:'m-inf', texto:'Revisando la foto…'};
   if(!foto) return {clase:'m-inf', texto:'Falta la foto del código.'};
   if(fotoCod.length){
@@ -311,7 +308,7 @@ function evaluar(){
   return {listo:true, estado:'revisar', clase:'m-inf', texto:'Comprueba que los números se vean claros en la foto. El administrador lo revisará.'};
 }
 function revisar(){
-  ['d1','d2'].forEach(i => { const v = $(i).value.replace(/\D/g,''); if(v !== $(i).value) $(i).value = v; });
+  const v = $('d1').value.replace(/\D/g,''); if(v !== $('d1').value) $('d1').value = v;
   const r = evaluar();
   $('dMsg').innerHTML = r.texto ? '<div class="msg ' + r.clase + '">' + esc(r.texto) + '</div>' : '';
   $('gBtn').disabled = !r.listo;
